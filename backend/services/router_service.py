@@ -17,7 +17,7 @@ class RouterService:
             return "audio"
         if request.attachments or request.input_type == "file":
             return "file_analysis"
-        if request.url or self._extract_url(request.message):
+        if request.url or self._extract_url(request.message) or self.is_search_request(request.message):
             return "web"
         return "llm"
 
@@ -40,7 +40,9 @@ class RouterService:
         if mode == "file_analysis":
             return "Выбран анализ файла: в запросе есть вложение или input_type=file."
         if mode == "web":
-            return "Выбран web-сценарий: в запросе указана ссылка."
+            if request.url or self._extract_url(request.message):
+                return "Выбран web-сценарий: в запросе указана ссылка."
+            return "Выбран web-search сценарий: запрос похож на поиск информации в интернете."
         return "Выбран LLM-сценарий: специальных вложений или ссылок не найдено."
 
     def extract_url(self, request: ChatRequest) -> str | None:
@@ -49,6 +51,20 @@ class RouterService:
     def _extract_url(self, text: str) -> str | None:
         match = re.search(r"https?://[^\s)>\]]+", text or "")
         return match.group(0) if match else None
+
+    def is_search_request(self, text: str) -> bool:
+        normalized = (text or "").strip().lower()
+        return normalized.startswith(
+            (
+                "найди ",
+                "поищи ",
+                "поиск ",
+                "загугли ",
+                "search ",
+                "find ",
+                "look up ",
+            )
+        ) or " в интернете" in normalized
 
     def _has_image(self, attachments: list[Attachment]) -> bool:
         return any((a.content_type or "").startswith("image/") for a in attachments)

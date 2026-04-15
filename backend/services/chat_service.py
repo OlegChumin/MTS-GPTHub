@@ -93,7 +93,11 @@ class ChatService:
             return file_service.extract_text(request.attachments)
         if selected_mode == "web":
             url = router_service.extract_url(request)
-            return await web_service.fetch_text(url) if url else ""
+            if url:
+                return await web_service.fetch_text(url)
+            if router_service.is_search_request(request.message):
+                return await web_service.search_text(request.message)
+            return ""
         if selected_mode == "audio":
             return await audio_service.transcribe(request.attachments)
         if selected_mode == "image_analysis":
