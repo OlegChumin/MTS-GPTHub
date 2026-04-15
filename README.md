@@ -67,6 +67,63 @@ APP_PORT=8080
 docker compose up --build
 ```
 
+После запуска поднимаются два сервиса:
+
+- FastAPI Orchestrator — порт из `APP_PORT`, по умолчанию `8080`
+- OpenWebUI — порт из `OPENWEBUI_PORT`, по умолчанию `3000`
+
+Готовые страницы и эндпоинты:
+
+- `http://localhost:3000/` — единый чат OpenWebUI
+- `http://localhost:8080/` — проверка запуска Orchestrator
+- `http://localhost:8080/health` — healthcheck Orchestrator
+- `http://localhost:8080/docs` — Swagger UI со списком API-методов
+- `http://localhost:8080/redoc` — альтернативная OpenAPI-документация
+- `POST http://localhost:8080/chat` — основной orchestration endpoint
+- `POST http://localhost:8080/chat/upload` — загрузка файла для анализа
+- `GET http://localhost:8080/v1/models` — OpenAI-compatible список моделей для OpenWebUI
+- `POST http://localhost:8080/v1/chat/completions` — OpenAI-compatible чат для OpenWebUI
+
+Если в `.env` заданы другие `APP_PORT` или `OPENWEBUI_PORT`, замените порты
+в URL на эти значения.
+
+Пример запроса в Orchestrator:
+
+```bash
+curl -X POST http://localhost:8080/chat \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Запомни, что мой стек Python и FastAPI",
+    "session_id": "demo",
+    "selected_model": "auto",
+    "attachments": [],
+    "url": null,
+    "input_type": "text"
+  }'
+```
+
+Пример ответа:
+
+```json
+{
+  "selected_mode": "llm",
+  "selected_model": "mts-anya",
+  "reason": "Выбран LLM-сценарий: специальных вложений или ссылок не найдено.",
+  "memory_used": false,
+  "response": "..."
+}
+```
+
+Файл можно отправить через multipart:
+
+```bash
+curl -X POST http://localhost:8080/chat/upload \
+  -F "session_id=demo" \
+  -F "message=Кратко перескажи файл" \
+  -F "input_type=file" \
+  -F "file=@samples/example.txt"
+```
+
 ---
 
 ### 4. Остановка проекта
@@ -92,16 +149,21 @@ docker compose down
 
 Система строится как orchestration-слой:
 
-1. Принимает пользовательский запрос
-2. Определяет тип задачи
-3. Выбирает модель или инструмент
-4. Выполняет запрос через MWS GPT
-5. Возвращает результат в единый чат
+```text
+OpenWebUI -> FastAPI Orchestrator -> Router -> MWS GPT / File / Audio / Image / Web tools -> Memory
+```
 
-Архитектурная схема будет добавлена в:
+1. Принимает пользовательский запрос из OpenWebUI или `/chat`
+2. Определяет тип задачи
+3. Выбирает модель или инструмент автоматически либо использует ручной выбор
+4. Добавляет память сессии и контекст вложений
+5. Выполняет запрос через MWS GPT
+6. Возвращает результат в единый чат
+
+Подробное описание:
 
 ```
-docs/architecture/
+docs/architecture/README.md
 ```
 
 ---

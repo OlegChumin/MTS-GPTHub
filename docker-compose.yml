@@ -1,11 +1,31 @@
 services:
-  app:
+  backend:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: tracedriven-gpthub-app
+    container_name: tracedriven-gpthub-backend
     env_file:
       - .env
     ports:
       - "${APP_PORT:-8080}:8080"
     restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: tracedriven-gpthub-openwebui
+    depends_on:
+      - backend
+    environment:
+      OPENAI_API_BASE_URL: "http://backend:8080/v1"
+      OPENAI_API_BASE_URLS: "http://backend:8080/v1"
+      OPENAI_API_KEY: "tracedriven-local"
+      OPENAI_API_KEYS: "tracedriven-local"
+      WEBUI_NAME: "TraceDriven GPTHub"
+    ports:
+      - "${OPENWEBUI_PORT:-3000}:8080"
+    volumes:
+      - open-webui-data:/app/backend/data
+    restart: unless-stopped
+
+volumes:
+  open-webui-data:
