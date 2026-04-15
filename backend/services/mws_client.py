@@ -11,10 +11,10 @@ class MWSClient:
         self.api_key = os.getenv("MWS_GPT_API_KEY", "")
         self.base_url = os.getenv("MWS_GPT_BASE_URL", "").rstrip("/")
         self.timeout = float(os.getenv("MWS_GPT_TIMEOUT", "60"))
-        self.default_model = os.getenv("DEFAULT_MODEL", "mts-anya")
-        self.image_model = os.getenv("IMAGE_MODEL", "qwen2.5-vl-32b-instruct-awq")
-        self.audio_model = os.getenv("AUDIO_MODEL", "whisper-turbo-local-preview")
-        self.image_generation_model = os.getenv("IMAGE_GENERATION_MODEL", "z-image-turbo")
+        self.default_model = os.getenv("DEFAULT_MODEL", "mws-gpt-alpha")
+        self.image_model = os.getenv("IMAGE_MODEL", "qwen2.5-vl")
+        self.audio_model = os.getenv("AUDIO_MODEL", "whisper-turbo-local")
+        self.image_generation_model = os.getenv("IMAGE_GENERATION_MODEL", "qwen-image")
 
     @property
     def configured(self) -> bool:
@@ -89,6 +89,9 @@ class MWSClient:
                     headers={"Authorization": f"Bearer {self.api_key}"},
                 )
                 response.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            body = exc.response.text[:800] if exc.response is not None else ""
+            return f"MWS GPT multimodal-вызов недоступен: {exc}. Детали: {body}"
         except httpx.HTTPError as exc:
             return f"MWS GPT multimodal-вызов недоступен: {exc}."
 

@@ -1,4 +1,5 @@
 import re
+import os
 
 from backend.models.chat_models import Attachment, ChatRequest, RouteDecision
 
@@ -27,12 +28,12 @@ class RouterService:
         if selected_model and selected_model != "auto":
             return selected_model
         return {
-            "llm": "mts-anya",
-            "file_analysis": "mts-anya",
-            "web": "mts-anya",
-            "image_analysis": "qwen2.5-vl-32b-instruct-awq",
-            "image_generation": "z-image-turbo",
-            "audio": "whisper-turbo-local-preview",
+            "llm": os.getenv("DEFAULT_MODEL", "mws-gpt-alpha"),
+            "file_analysis": os.getenv("DEFAULT_MODEL", "mws-gpt-alpha"),
+            "web": os.getenv("DEFAULT_MODEL", "mws-gpt-alpha"),
+            "image_analysis": os.getenv("IMAGE_MODEL", "qwen2.5-vl"),
+            "image_generation": os.getenv("IMAGE_GENERATION_MODEL", "qwen-image"),
+            "audio": os.getenv("AUDIO_MODEL", "whisper-turbo-local"),
         }[mode]
 
     def _reason(self, request: ChatRequest, mode: str) -> str:

@@ -200,9 +200,9 @@ MVP-память закрывает сценарии:
 | File QA | Готово | `/chat/upload` и base64 attachments, извлечение текста |
 | URL parsing | Готово | Загрузка страницы, очистка HTML, передача текста в MWS GPT |
 | Интернет-поиск | Готово MVP | Search-интент превращается в результаты поиска |
-| Image analysis | Готово при доступе к модели | Multimodal-вызов MWS GPT с VLM-моделью `qwen2.5-vl-32b-instruct-awq` |
-| Audio / ASR | Готово при доступе к модели | Вызов MWS GPT `/v1/audio/transcriptions` с `whisper-turbo-local-preview` |
-| Генерация изображений | Готово при доступе к модели | Вызов MWS GPT `/v1/images/generations` с `z-image-turbo` |
+| Image analysis | Готово при доступе к модели | Multimodal-вызов MWS GPT с VLM-моделью `qwen2.5-vl` |
+| Audio / ASR | Готово при доступе к модели | Вызов MWS GPT `/v1/audio/transcriptions` с `whisper-turbo-local` |
+| Генерация изображений | Готово при доступе к модели | Вызов MWS GPT `/v1/images/generations` с `qwen-image` |
 
 ## Внешние зависимости
 

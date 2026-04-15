@@ -29,6 +29,8 @@ class ChatService:
         decision = router_service.decide(request)
         if decision.selected_mode == "image_generation":
             return await self._handle_image_generation(request, decision)
+        if decision.selected_mode == "image_analysis":
+            return await self._handle_image_analysis(request, decision)
 
         context_text = await self._build_context(request, decision.selected_mode, decision.selected_model)
         memory_context = memory_service.get_context(request.session_id)
@@ -37,14 +39,15 @@ class ChatService:
         messages = [ChatMessage(role="system", content=SYSTEM_PROMPT), *memory_context]
         messages.append(ChatMessage(role="user", content=user_content))
 
-        response = await mws_client.chat_completion(messages, decision.selected_model)
+        response_model = mws_client.default_model if decision.selected_mode == "audio" else decision.selected_model
+        response = await mws_client.chat_completion(messages, response_model)
 
         memory_service.append(request.session_id, "user", user_content)
         memory_service.append(request.session_id, "assistant", response)
 
         return ChatResponse(
             selected_mode=decision.selected_mode,
-            selected_model=decision.selected_model,
+            selected_model=response_model,
             reason=decision.reason,
             memory_used=bool(memory_context),
             response=response,
@@ -107,11 +110,24 @@ class ChatService:
                 return f"Расшифровка аудио:\n{transcription}"
             return ""
         if selected_mode == "image_analysis":
-            analysis = await image_service.describe(request.message, request.attachments, model=selected_model)
-            if analysis:
-                return f"Результат VLM-анализа:\n{analysis}"
             return ""
         return ""
+
+    async def _handle_image_analysis(self, request: ChatRequest, decision) -> ChatResponse:
+        memory_context = memory_service.get_context(request.session_id)
+        analysis = await image_service.describe(request.message, request.attachments, model=decision.selected_model)
+        response = analysis or "Изображение получено, но VLM не вернул текстовый анализ."
+
+        memory_service.append(request.session_id, "user", request.message)
+        memory_service.append(request.session_id, "assistant", response)
+
+        return ChatResponse(
+            selected_mode=decision.selected_mode,
+            selected_model=decision.selected_model,
+            reason=decision.reason,
+            memory_used=bool(memory_context),
+            response=response,
+        )
 
     async def _handle_image_generation(self, request: ChatRequest, decision) -> ChatResponse:
         memory_context = memory_service.get_context(request.session_id)
