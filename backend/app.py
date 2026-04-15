@@ -1,29 +1,26 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
+
+from backend.api.chat import router as chat_router
 
 
-app = FastAPI()
+app = FastAPI(
+    title="TraceDriven GPTHub Orchestrator",
+    description="Unified chat orchestrator for OpenWebUI and direct API usage.",
+    version="0.1.0",
+)
 
-
-class ChatRequest(BaseModel):
-    message: str
+app.include_router(chat_router)
 
 
 @app.get("/")
 def root():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "service": "TraceDriven GPTHub Orchestrator",
+        "docs": "/docs",
+    }
 
 
 @app.get("/health")
 def health():
     return {"status": "healthy"}
-
-
-@app.post("/chat")
-def chat(request: ChatRequest):
-    return {
-        "taskType": "text",
-        "selectedMode": "llm",
-        "reason": "Default text request",
-        "response": f"Echo: {request.message}"
-    }

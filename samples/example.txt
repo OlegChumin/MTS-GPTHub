@@ -1,0 +1,4 @@
+TraceDriven GPTHub demo file.
+
+This file is used to demonstrate file analysis through the /chat/upload endpoint.
+The project stack is Python, FastAPI, Docker Compose and OpenWebUI.
