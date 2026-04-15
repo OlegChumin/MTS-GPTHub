@@ -1,16 +1,15 @@
 from backend.models.chat_models import Attachment
+from backend.services.mws_client import mws_client
 
 
 class AudioService:
-    async def transcribe(self, attachments: list[Attachment]) -> str:
+    async def transcribe(self, attachments: list[Attachment], model: str | None = None) -> str:
         if not attachments:
             return ""
-        names = ", ".join(attachment.filename for attachment in attachments)
-        return (
-            f"Аудиофайл(ы) получены: {names}. "
-            "Для production-сценария здесь вызывается Whisper/ASR через MWS GPT; "
-            "сейчас текстовая расшифровка недоступна, поэтому запрос передан в LLM как audio-context."
-        )
+        transcriptions = []
+        for attachment in attachments:
+            transcriptions.append(await mws_client.transcribe_audio(attachment, model=model))
+        return "\n\n".join(transcriptions)
 
 
 audio_service = AudioService()

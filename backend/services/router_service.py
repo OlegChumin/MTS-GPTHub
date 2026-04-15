@@ -11,6 +11,8 @@ class RouterService:
         return RouteDecision(selected_mode=mode, selected_model=model, reason=reason)
 
     def _detect_mode(self, request: ChatRequest):
+        if self.is_image_generation_request(request.message):
+            return "image_generation"
         if self._has_image(request.attachments) or request.input_type == "image":
             return "image_analysis"
         if self._has_audio(request.attachments) or request.input_type == "audio":
@@ -28,13 +30,16 @@ class RouterService:
             "llm": "mts-anya",
             "file_analysis": "mts-anya",
             "web": "mts-anya",
-            "image_analysis": "vlm",
-            "audio": "whisper",
+            "image_analysis": "qwen2.5-vl-32b-instruct-awq",
+            "image_generation": "z-image-turbo",
+            "audio": "whisper-turbo-local-preview",
         }[mode]
 
     def _reason(self, request: ChatRequest, mode: str) -> str:
         if mode == "image_analysis":
             return "Выбран VLM-сценарий: входной тип или вложение распознано как изображение."
+        if mode == "image_generation":
+            return "Выбран text-to-image сценарий: пользователь просит создать изображение."
         if mode == "audio":
             return "Выбран audio-сценарий: входной тип или вложение распознано как аудио."
         if mode == "file_analysis":
@@ -65,6 +70,19 @@ class RouterService:
                 "look up ",
             )
         ) or " в интернете" in normalized
+
+    def is_image_generation_request(self, text: str) -> bool:
+        normalized = (text or "").strip().lower()
+        triggers = (
+            "сгенерируй изображение",
+            "сгенерируй картинку",
+            "создай изображение",
+            "создай картинку",
+            "нарисуй",
+            "generate image",
+            "create image",
+        )
+        return any(trigger in normalized for trigger in triggers)
 
     def _has_image(self, attachments: list[Attachment]) -> bool:
         return any((a.content_type or "").startswith("image/") for a in attachments)

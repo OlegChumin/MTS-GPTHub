@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 InputType = Literal["text", "audio", "image", "file"]
-SelectedMode = Literal["llm", "file_analysis", "image_analysis", "web", "audio"]
+SelectedMode = Literal["llm", "file_analysis", "image_analysis", "image_generation", "web", "audio"]
 
 
 class Attachment(BaseModel):
@@ -65,6 +65,7 @@ class ChatResponse(BaseModel):
     reason: str
     memory_used: bool
     response: str
+    artifacts: list[dict[str, str]] = Field(default_factory=list)
 
 
 class RouteDecision(BaseModel):
