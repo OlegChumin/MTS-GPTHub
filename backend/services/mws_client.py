@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 
-from backend.models.chat_models import ChatMessage, OpenAIModel, OpenAIModelsResponse
+from backend.models.chat_models import Attachment, ChatMessage, OpenAIModel, OpenAIModelsResponse
 
 
 class MWSClient:
@@ -12,6 +12,9 @@ class MWSClient:
         self.base_url = os.getenv("MWS_GPT_BASE_URL", "").rstrip("/")
         self.timeout = float(os.getenv("MWS_GPT_TIMEOUT", "60"))
         self.default_model = os.getenv("DEFAULT_MODEL", "mts-anya")
+        self.image_model = os.getenv("IMAGE_MODEL", "qwen2.5-vl-32b-instruct-awq")
+        self.audio_model = os.getenv("AUDIO_MODEL", "whisper-turbo-local-preview")
+        self.image_generation_model = os.getenv("IMAGE_GENERATION_MODEL", "z-image-turbo")
 
     @property
     def configured(self) -> bool:
@@ -58,13 +61,127 @@ class MWSClient:
             or "MWS GPT вернул пустой ответ."
         )
 
+    async def chat_completion_raw(
+        self,
+        messages: list[dict[str, Any]],
+        model: str,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
+        if not self.configured:
+            latest = messages[-1].get("content", "") if messages else ""
+            return (
+                "MWS GPT не настроен. Orchestrator подготовил multimodal-запрос "
+                f"для модели `{model}`. Последний контент: {str(latest)[:500]}"
+            )
+
+        payload: dict[str, Any] = {"model": model, "messages": messages}
+        if temperature is not None:
+            payload["temperature"] = temperature
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    self._url("/chat/completions"),
+                    json=payload,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                )
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            return f"MWS GPT multimodal-вызов недоступен: {exc}."
+
+        data = response.json()
+        return (
+            data.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+            .strip()
+            or "MWS GPT вернул пустой multimodal-ответ."
+        )
+
+    async def transcribe_audio(self, attachment: Attachment, model: str | None = None) -> str:
+        model = model or self.audio_model
+        if not self.configured:
+            return (
+                f"ASR fallback: аудиофайл `{attachment.filename}` получен, "
+                f"но MWS GPT не настроен. Целевая модель: `{model}`."
+            )
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    self._url("/audio/transcriptions"),
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    data={"model": model},
+                    files={
+                        "file": (
+                            attachment.filename,
+                            attachment.bytes_content,
+                            attachment.content_type or "application/octet-stream",
+                        )
+                    },
+                )
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            return (
+                f"ASR-вызов MWS GPT недоступен для файла `{attachment.filename}`: {exc}. "
+                "Проверьте доступ ключа к Whisper audio модели."
+            )
+
+        data = response.json()
+        return data.get("text") or data.get("transcription") or str(data)
+
+    async def generate_image(self, prompt: str, model: str | None = None) -> list[dict[str, str]]:
+        model = model or self.image_generation_model
+        if not self.configured:
+            return [
+                {
+                    "type": "image_generation_fallback",
+                    "model": model,
+                    "prompt": prompt,
+                    "message": "MWS GPT не настроен, изображение не сгенерировано.",
+                }
+            ]
+
+        payload = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024"}
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(
+                    self._url("/images/generations"),
+                    json=payload,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                )
+                response.raise_for_status()
+        except httpx.HTTPError as exc:
+            return [
+                {
+                    "type": "image_generation_error",
+                    "model": model,
+                    "prompt": prompt,
+                    "message": f"Text-to-image вызов MWS GPT недоступен: {exc}.",
+                }
+            ]
+
+        data = response.json()
+        artifacts: list[dict[str, str]] = []
+        for item in data.get("data", []):
+            if item.get("url"):
+                artifacts.append({"type": "image_url", "model": model, "url": item["url"]})
+            elif item.get("b64_json"):
+                artifacts.append({"type": "image_base64", "model": model, "data_base64": item["b64_json"]})
+        return artifacts or [{"type": "image_generation_response", "model": model, "message": str(data)}]
+
     async def list_models(self) -> OpenAIModelsResponse:
         fallback = OpenAIModelsResponse(
             data=[
                 OpenAIModel(id="auto"),
                 OpenAIModel(id=self.default_model),
-                OpenAIModel(id="vlm"),
-                OpenAIModel(id="whisper"),
+                OpenAIModel(id=self.image_model),
+                OpenAIModel(id=self.audio_model),
+                OpenAIModel(id=self.image_generation_model),
             ]
         )
         if not self.configured:
